@@ -9,7 +9,7 @@ on:
         default: "2b9e1051cc6903522f0397b240d40c1c09f744a4"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-kernel
@@ -70,10 +70,15 @@ jobs:
           ls -lh out/
           sha256sum out/Image.gz
 
-      - name: Upload kernel
-        uses: actions/upload-artifact@v4
-        with:
-          name: kernel-image
-          path: upstream/kernel-build/out/Image.gz
-          if-no-files-found: error
-          retention-days: 7
+      - name: Publish kernel release
+        working-directory: upstream/kernel-build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: kernel-${{ github.run_id }}
+        run: |
+          gh release create "$TAG" out/Image.gz \
+            --title "AVD kernel ${{ github.run_id }}" \
+            --notes "Upstream: ${{ inputs.upstream_ref }}" \
+            --prerelease
+          gh release view "$TAG" --json assets --jq '.assets[].name'
