@@ -1,0 +1,15 @@
+name: Runner probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest-8-cores
+    timeout-minutes: 5
+    steps:
+      - name: Report runner
+        run: |
+          nproc
+          free -h
+          df -h /
