@@ -68,15 +68,12 @@ jobs:
         run: |
           test -f out/Image.gz
           ls -lh out/
-          sha256sum out/Image.gz > out/Image.gz.sha256
-          cat out/Image.gz.sha256
+          sha256sum out/Image.gz
 
       - name: Upload kernel
         uses: actions/upload-artifact@v4
         with:
           name: kernel-image
-          path: |
-            upstream/kernel-build/out/Image.gz
-            upstream/kernel-build/out/Image.gz.sha256
+          path: upstream/kernel-build/out/Image.gz
           if-no-files-found: error
           retention-days: 7
