@@ -1,0 +1,78 @@
+name: Build AVD kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "tanishmeh/AVD_Rooted_Integrity commit or tag to build"
+        required: true
+        default: "2b9e1051cc6903522f0397b240d40c1c09f744a4"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-kernel
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup
+          sudo apt-get clean
+          df -h /
+
+      - name: Add swap
+        run: |
+          sudo fallocate -l 8G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=8192
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
+      - name: Clone upstream
+        run: |
+          git clone --filter=blob:none https://github.com/tanishmeh/AVD_Rooted_Integrity.git upstream
+          cd upstream
+          git checkout "${{ inputs.upstream_ref }}"
+          git rev-parse HEAD
+          git log -1 --format='%ci %s'
+
+      - name: Build docker image
+        working-directory: upstream/kernel-build
+        run: docker build -t kbuild .
+
+      - name: Build kernel
+        working-directory: upstream/kernel-build
+        run: |
+          docker run --rm \
+            -v "$PWD":/work \
+            -v kbuild-sources:/work/sources \
+            -w /work \
+            kbuild ./scripts/build-all.sh
+
+      - name: Collect artifact
+        working-directory: upstream/kernel-build
+        run: |
+          test -f out/Image.gz
+          ls -lh out/
+          sha256sum out/Image.gz > out/Image.gz.sha256
+          cat out/Image.gz.sha256
+
+      - name: Upload kernel
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-image
+          path: |
+            upstream/kernel-build/out/Image.gz
+            upstream/kernel-build/out/Image.gz.sha256
+          if-no-files-found: error
+          retention-days: 7
